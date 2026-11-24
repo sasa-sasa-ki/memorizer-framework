@@ -1,6 +1,6 @@
 {
   "name": "memorizer-framework",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,13 @@
   "scripts": {
     "test": "node --test",
     "verify": "node scripts/memorizer.mjs verify",
-    "context": "node scripts/memorizer.mjs context"
+    "context": "node scripts/memorizer.mjs context",
+    "sessions": "node scripts/memorizer.mjs sessions"
+  },
+  "author": "Sasaki (佐々木)",
+  "description": "Markdown-first Git-backed continuity framework for AI-assisted development",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sasa-sasa-ki/memorizer-framework.git"
   }
 }

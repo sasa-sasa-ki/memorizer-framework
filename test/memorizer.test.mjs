@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
-import {validateSession,verify,context} from '../scripts/memorizer.mjs';
+import {validateSession,verify,context,listSessions} from '../scripts/memorizer.mjs';
 
 const id='2026-01-01--fixture';
 const sample=['---','schema: memorizer.session/v1','id: '+id,'project: fixture','date: 2026-01-01','updated: 2026-01-01','status: resumable','---',...['goal','currentFocus','confirmed','unresolved','resumeState','nextSafeAction','checkpoints'].map(s=>'## '+s+'\nFixture')].join('\n');
@@ -50,4 +50,21 @@ test('missing project reference rejected',()=>withFixture(base=>{
 test('empty session directory is supported',()=>withFixture(base=>{
   rmSync(join(base,'memory','sessions',id+'.md'));
   assert.equal(verify(base),0);
+}));
+
+test('fenced examples do not become sections',()=>{
+  assert.doesNotThrow(()=>validateSession(id,sample+'\n```md\n## goal\nexample\n```\n'));
+});
+test('fenced required heading cannot satisfy validation',()=>{
+  assert.throws(()=>validateSession(id,sample.replace('## nextSafeAction\nFixture','```\n## nextSafeAction\nFixture\n```')));
+});
+test('list filters completed sessions',()=>withFixture(base=>{
+  assert.equal(listSessions(base).length,1);
+  writeFileSync(join(base,'memory','sessions',id+'.md'),sample.replace('status: resumable','status: complete'));
+  assert.equal(listSessions(base).length,0);
+  assert.equal(listSessions(base,true).length,1);
+}));
+test('missing bootstrap fails verify',()=>withFixture(base=>{
+  rmSync(join(base,'AGENTS.md'));
+  assert.throws(()=>verify(base));
 }));

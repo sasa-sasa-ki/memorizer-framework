@@ -32,3 +32,9 @@ nextSafeAction から再開してください。差異や確認不能な状態�
 
 ## 接続が利用できない場合
 Git で最新状態を確認したローカル clone で npm run context -- <session-id> を実行し、必要な内容を新チャットに貼る。外部サービスへの送信前に自分が共有してよい内容だけか確認する。
+
+## ID がわからない場合
+`memory/sessions/` の active / resumable を project・目的・更新日で絞る。ローカルでは `npm run sessions` で候補を確認する。新しい作業と明確に判断できる場合は新規 session、候補が曖昧なら利用者に選択を求める。
+
+## スキルとして導入
+[スキルのみのプラグイン](skills-only-plugin.md) を使えば定型プロンプトを毎回貼らずに済む。利用者ごとの正本 repo と branch を指定する。スキルは記憶内容や GitHub 権限そのものを保持しない。

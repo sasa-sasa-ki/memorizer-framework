@@ -26,22 +26,42 @@ function validDate(value) {
   const date = new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
 }
+// Ignore ATX headings inside fenced Markdown code examples.
+function sectionHeadings(body) {
+  const headings=[];
+  let fence=null;
+  let offset=0;
+  for(const line of body.split(/(?<=\n)/)) {
+    const clean=line.replace(/\r?\n$/,'');
+    const marker=clean.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if(fence) {
+      if(marker && marker[1][0]===fence[0] && marker[1].length>=fence.length && !marker[2].trim()) fence=null;
+    } else if(marker) {
+      fence=marker[1];
+    } else {
+      const h=clean.match(/^## ([^\r\n]+)$/);
+      if(h) headings.push({name:h[1],start:offset,end:offset+line.length});
+    }
+    offset+=line.length;
+  }
+  return headings;
+}
 export function validateSession(id,text) {
   const {meta,body}=parse(text);
   if (!idPattern.test(id) || meta.id!==id || meta.schema!=='memorizer.session/v1') throw new Error('invalid id/schema');
   if (!validDate(meta.date) || !validDate(meta.updated) || !id.startsWith(meta.date+'--') || meta.updated<meta.date) throw new Error('invalid dates');
   if (!statuses.includes(meta.status)) throw new Error('invalid status');
   if (!projectPattern.test(meta.project ?? '')) throw new Error('invalid project');
-  const headings = [...body.matchAll(/^## ([^\r\n]+)\r?$/gm)];
+  const headings = sectionHeadings(body);
   for (const section of sections) {
-    const indexes = headings.map((h,i)=>h[1]===section?i:-1).filter(i=>i>=0);
+    const indexes = headings.map((h,i)=>h.name===section?i:-1).filter(i=>i>=0);
     if (indexes.length!==1) throw new Error('missing or duplicate section: '+section);
     const i=indexes[0];
-    if (!body.slice(headings[i].index+headings[i][0].length,headings[i+1]?.index ?? body.length).trim()) throw new Error('empty section: '+section);
+    if (!body.slice(headings[i].end,headings[i+1]?.start ?? body.length).trim()) throw new Error('empty section: '+section);
   }
   return meta;
 }
-function read(path, base=root) {
+function safePath(path, base=root) {
   // Reject symlink components and oversized inputs before reading.
   let current=base;
   for (const part of path.split('/')) {
@@ -50,6 +70,10 @@ function read(path, base=root) {
     const stat=lstatSync(current);
     if (stat.isSymbolicLink()) throw new Error('symlink is not supported: '+path);
   }
+  return current;
+}
+function read(path, base=root) {
+  const current=safePath(path,base);
   const stat=lstatSync(current);
   if (!stat.isFile() || stat.size>limit) throw new Error('invalid or oversized file: '+path);
   return readFileSync(current,'utf8');
@@ -67,21 +91,26 @@ function getSession(id,base) {
     if (p.id!==meta.project || p.schema!=='memorizer.project/v1') throw new Error('invalid project reference: '+meta.project);
     project={path,text};
   }
-  return {path,text,project};
+  return {path,text,project,meta};
+}
+const coreDocs=['AGENTS.md','VERSION','charters/charter.md','profile/current.md'];
+export function listSessions(base=root,all=false) {
+  const entries=readdirSync(safePath('memory/sessions',base),{withFileTypes:true});
+  const sessions=[];
+  for(const entry of entries) {
+    if(!entry.name.endsWith('.md') || entry.name==='README.md') continue;
+    const {meta}=getSession(entry.name.slice(0,-3),base);
+    if(all || ['active','resumable'].includes(meta.status)) sessions.push(meta);
+  }
+  return sessions.sort((a,b)=>b.updated.localeCompare(a.updated)||a.id.localeCompare(b.id));
 }
 export function verify(base=root) {
-  const entries=readdirSync(join(base,'memory','sessions'),{withFileTypes:true});
-  let count=0;
-  for (const entry of entries) {
-    if (!entry.name.endsWith('.md') || entry.name==='README.md') continue;
-    getSession(entry.name.slice(0,-3),base);
-    count++;
-  }
-  return count;
+  for(const path of coreDocs) if(!read(path,base).trim()) throw new Error('empty core document: '+path);
+  return listSessions(base,true).length;
 }
 export function context(id,base=root) {
   const s=getSession(id,base);
-  const docs=[...['AGENTS.md','VERSION','charters/charter.md','profile/current.md'].map(path=>({path,text:read(path,base)})),s];
+  const docs=[...coreDocs.map(path=>({path,text:read(path,base)})),s];
   if(s.project) docs.push(s.project);
   const output=docs.map(d=>'--- FILE: '+d.path+' ---\n'+d.text).join('\n\n');
   if(Buffer.byteLength(output,'utf8')>limit) throw new Error('context exceeds 64 KiB; read selected files individually');
@@ -91,7 +120,10 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   try {
     const [cmd,id,...extra]=process.argv.slice(2);
     if(cmd==='verify' && !id) console.log('Verified '+verify()+' session(s)');
+    else if(cmd==='sessions' && (!id || id==='--all') && !extra.length) {
+      for(const m of listSessions(root,id==='--all')) console.log([m.id,m.project,m.status,m.updated].join('\t'));
+    }
     else if(cmd==='context' && id && !extra.length) console.log(context(id));
-    else throw new Error('Usage: memorizer.mjs verify | context <session-id>');
+    else throw new Error('Usage: memorizer.mjs verify | sessions [--all] | context <session-id>');
   } catch(error) { console.error(error.message); process.exitCode=1; }
 }

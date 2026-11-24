@@ -18,3 +18,6 @@
 新チャットでは (1) 憲章と現行 HEAD (2) session (3) project と関連 decision (4) 実際の対象 repo/PR/receipt を照合し、差異と未確認事項を述べてから次の操作へ進む。並行作業は別 session、同じ session の複数編集は差分を統合する。チャット数では分割しない。
 
 長文脈では最初に goal・confirmed・unresolved・resumeState・nextSafeAction だけを読み、詳細が必要になってから追加資料へ進む。トークン残量を正確に取得できるとは仮定しない。中断が予想されるなら早めに checkpoint を残す。
+
+## 探索と選択
+`npm run sessions` は active/resumable の ID・project・status・updated を表示する。`--all` は完了・置換済みも含める。並びは updated の降順であり、目的の一致や再開可否を自動判定するものではない。候補が複数なら goal を読み、対象を確定する。
