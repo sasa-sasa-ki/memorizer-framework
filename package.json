@@ -1,0 +1,15 @@
+{
+  "name": "memorizer-framework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "verify": "node scripts/memorizer.mjs verify",
+    "context": "node scripts/memorizer.mjs context"
+  }
+}
